@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ess-Heatmap</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🥗</span>
+    <h1>Ess-Heatmap</h1>
+  </div>
+  <div class="topbar-actions">
+    <span id="ai-status" class="ai-status"></span>
+    <button id="btn-settings" class="btn-icon" title="Einstellungen">⚙️</button>
+  </div>
+</header>
+
+<main class="container">
+  <section class="card entry-card">
+    <h2>Mahlzeit eintragen</h2>
+    <form id="entry-form">
+      <div class="form-row">
+        <label>Datum <input type="date" id="f-date" required></label>
+        <label>Uhrzeit <input type="time" id="f-time" required></label>
+        <label>Mahlzeit
+          <select id="f-type">
+            <option>Frühstück</option>
+            <option>Mittagessen</option>
+            <option>Abendessen</option>
+            <option>Snack</option>
+          </select>
+        </label>
+      </div>
+      <label class="full">Was hast du gegessen?
+        <textarea id="f-text" rows="2" placeholder="z. B. Haferflocken mit Banane und Skyr, Kaffee mit Milch" required></textarea>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="btn-rate">Bewerten</button>
+        <span id="rate-status" class="rate-status"></span>
+      </div>
+    </form>
+    <div id="rating-result" class="rating-result hidden">
+      <div class="score-badges">
+        <span class="badge" id="badge-gemuese"></span>
+        <span class="badge" id="badge-protein"></span>
+        <span class="badge" id="badge-zucker"></span>
+      </div>
+      <p id="rating-note" class="rating-note"></p>
+      <div class="form-actions">
+        <button class="btn primary" id="btn-save">Speichern</button>
+        <button class="btn" id="btn-discard">Verwerfen</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="calendar">📅 Kalender</button>
+    <button class="tab" data-tab="grid">🍱 Mahlzeiten-Raster</button>
+    <button class="tab" data-tab="priorities">🎯 Prioritäten</button>
+  </nav>
+
+  <section id="tab-calendar" class="tab-panel">
+    <div class="card">
+      <div class="card-head">
+        <h2>Tagesübersicht</h2>
+        <div class="legend">
+          <span>wenig gesund</span>
+          <span class="legend-scale"><i style="--c:#e15759"></i><i style="--c:#f2a541"></i><i style="--c:#8fbf5a"></i><i style="--c:#3f9b57"></i></span>
+          <span>sehr gesund</span>
+        </div>
+      </div>
+      <div id="calendar" class="calendar"></div>
+      <p class="hint">Farbe = Ø Tagesbewertung. Klicke auf einen Tag, um die Mahlzeiten zu sehen.</p>
+    </div>
+  </section>
+
+  <section id="tab-grid" class="tab-panel hidden">
+    <div class="card">
+      <div class="card-head"><h2>Mahlzeiten-Raster (letzte 8 Wochen)</h2></div>
+      <div id="grid" class="grid-view"></div>
+      <p class="hint">Zeilen = Mahlzeitentyp, Spalten = Wochentag. Zahl = Ø Bewertung (0–6) und Anzahl Einträge.</p>
+    </div>
+  </section>
+
+  <section id="tab-priorities" class="tab-panel hidden">
+    <div class="card">
+      <div class="card-head"><h2>Prioritäten-Fortschritt (letzte 8 Wochen)</h2></div>
+      <div id="priorities" class="priorities"></div>
+    </div>
+  </section>
+
+  <section class="card" id="recent-card">
+    <div class="card-head"><h2>Letzte Einträge</h2></div>
+    <div id="recent" class="recent"></div>
+  </section>
+</main>
+
+<dialog id="day-dialog">
+  <div class="dialog-head">
+    <h2 id="day-title"></h2>
+    <button class="btn-icon" id="day-close">✕</button>
+  </div>
+  <div id="day-entries"></div>
+</dialog>
+
+<dialog id="settings-dialog">
+  <div class="dialog-head">
+    <h2>Einstellungen</h2>
+    <button class="btn-icon" id="settings-close">✕</button>
+  </div>
+  <p class="hint">Für die KI-Bewertung brauchst du einen Mistral-API-Schlüssel (kostenlos auf <a href="https://console.mistral.ai" target="_blank" rel="noopener">console.mistral.ai</a>). Er wird nur lokal in deinem Browser gespeichert. Ohne Schlüssel wird eine einfache Regel-Logik verwendet.</p>
+  <label class="full">Mistral-API-Schlüssel
+    <input type="password" id="s-apikey" placeholder="z. B. 7fHx…">
+  </label>
+  <div class="form-actions">
+    <button class="btn primary" id="btn-save-key">Speichern</button>
+    <button class="btn danger" id="btn-clear-data">Alle Daten löschen</button>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
