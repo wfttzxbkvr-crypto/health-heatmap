@@ -2,13 +2,13 @@
 
 Eine übersichtliche Web-App, die dein Essverhalten als Heatmap visualisiert — entlang deiner drei gesundheitlichen Prioritäten:
 
-1. 🥦 **Gemüse & Obst** — täglich genug Gemüse/Obst
-2. 🍳 **Protein** — ausreichend Proteine
-3. 🍬 **Weniger Zucker** — Süßes und verarbeitete Snacks reduzieren
+1. 🌿 **Antientzündlichkeit** — entzündungshemmende Lebensmittel (Gemüse, Beeren, Fettfisch, Olivenöl, Kurkuma, Ingwer, Nüsse) statt entzündungsfördernder (Zucker, Weißmehl, Frittiertes, verarbeitetes Fleisch)
+2. 🍞 **Wenig Kohlenhydrate** — arm an Brot, Nudeln, Reis, Kartoffeln und Zucker
+3. 🥑 **Gute Fette** — einfach- und mehrfach ungesättigte Fettsäuren mit gutem Omega-3-zu-Omega-6-Verhältnis (Olivenöl, Raps-/Leinöl, Nüsse, Avocado, Fettfisch) statt tierischer Fette (Butter, Sahne, Speck, Wurst)
 
 ## So funktioniert's
 
-1. Mahlzeit eintragen: Datum, Uhrzeit, Mahlzeitentyp und eine kurze Beschreibung (z. B. „Haferflocken mit Banane und Skyr").
+1. Mahlzeit eintragen: Datum, Uhrzeit, Mahlzeitentyp und eine kurze Beschreibung (z. B. „Lachs mit Brokkoli und Olivenöl").
 2. Die App bewertet die Mahlzeit pro Priorität mit 0 (schwach), 1 (okay) oder 2 (gut):
    - **KI-Modus**: mit einem Mistral-API-Schlüssel (in den Einstellungen ⚙️ hinterlegen, kostenlos auf [console.mistral.ai](https://console.mistral.ai)). Der Schlüssel bleibt nur lokal im Browser.
    - **Regel-Modus**: ohne Schlüssel schätzt eine einfache Stichwort-Logik die Bewertungen.
