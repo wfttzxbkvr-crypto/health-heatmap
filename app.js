@@ -1,9 +1,9 @@
 "use strict";
 
 const PRIORITIES = [
-  { key: "gemuese", label: "🥦 Gemüse & Obst", question: "Enthält die Mahlzeit Gemüse oder Obst?" },
-  { key: "protein", label: "🍳 Protein", question: "Enthält die Mahlzeit eine nennenswerte Proteinquelle?" },
-  { key: "zucker", label: "🍬 Weniger Zucker", question: "Ist die Mahlzeit arm an Zucker und stark verarbeiteten Snacks?" },
+  { key: "entzuendung", label: "🌿 Antientzündlichkeit", question: "Wirkt die Mahlzeit eher entzündungshemmend (Gemüse, Beeren, Fettfisch, Olivenöl, Kurkuma, Ingwer, Nüsse) statt entzündungsfördernd (Zucker, Weißmehl, Frittiertes, verarbeitetes Fleisch, viel Alkohol)?" },
+  { key: "kohlenhydrate", label: "🍞 Wenig Kohlenhydrate", question: "Ist die Mahlzeit arm an starken Kohlenhydraten (Brot, Nudeln, Reis, Kartoffeln, Zucker, Süßes)?" },
+  { key: "fette", label: "🥑 Gute Fette", question: "Setzt die Mahlzeit auf einfach- und mehrfach ungesättigte Fette mit gutem Omega-3-zu-Omega-6-Verhältnis (Olivenöl, Rapsöl, Leinöl, Nüsse, Avocado, Fettfisch) statt auf tierische Fette (Butter, Sahne, Speck, Wurst, fettiges Fleisch)?" },
 ];
 
 const MEAL_TYPES = ["Frühstück", "Mittagessen", "Abendessen", "Snack"];
@@ -67,17 +67,24 @@ function dayStats(iso) {
 
 function heuristicScore(text) {
   const t = text.toLowerCase();
-  const has = (words) => words.some((w) => t.includes(w));
-  const gemueseWords = ["gemüse", "obst", "salat", "apfel", "banane", "beere", "brokkoli", "karotte", "möhre", "tomate", "gurke", "spinat", "paprika", "zucchini", "avocado", "smoothie", "bohnen", "linsen", "kichererbsen", "hülsenfrücht", "orange", "birne", "trauben", "melone", "mango"];
-  const proteinWords = ["hähnchen", "huhn", "pute", "fleisch", "fisch", "lachs", "thunfisch", "ei", "eier", "omelett", "quark", "skyr", "joghurt", "käse", "tofu", "tempeh", "linsen", "bohnen", "kichererbsen", "protein", "steak", "hackfleisch", "wurst", "schinken", "shake", "linsen"];
-  const sugarWords = ["zucker", "süß", "schokolade", "cola", "limo", "limonade", "saft", "kuchen", "keks", "gummibär", "eis", "donut", "chips", "fertigpizza", "fast food", "nutella", "marmelade", "energieriegel", "croissant", "berliner"];
-  const vegCount = gemueseWords.filter((w) => t.includes(w)).length;
-  const protCount = proteinWords.filter((w) => t.includes(w)).length;
-  const sugarCount = sugarWords.filter((w) => t.includes(w)).length;
+  const count = (words) => words.filter((w) => t.includes(w)).length;
+  const entzuendungGut = ["gemüse", "beere", "blattgrün", "spinat", "brokkoli", "lachs", "makrele", "hering", "sardine", "fettfisch", "olivenöl", "kurkuma", "ingwer", "walnuss", "nuss", "chiasamen", "leinsamen", "leinöl", "avocado", "grüner tee", "beeren", "knoblauch", "zentimeter"];
+  const entzuendungSchlecht = ["zucker", "süß", "weißmehl", "weißbrot", "toast", "frittier", "pommes", "chips", "wurst", "salami", "fast food", "fertig", "alkohol", "bier", "cola", "limo", "donut", "kuchen", "speck"];
+  const carbWords = ["brot", "brötchen", "nudeln", "pasta", "spaghetti", "reis", "kartoffel", "pommes", "zucker", "süß", "haferflocken", "müsli", "cerealien", "pizza", "kuchen", "keks", "toast", "baguette", "couscous", "bulgur", "quinoa"];
+  const fettGut = ["olivenöl", "rapsöl", "leinöl", "leinsamen", "chiasamen", "walnuss", "nuss", "mandel", "avocado", "lachs", "makrele", "hering", "sardine", "fettfisch", "omega-3", "omega 3"];
+  const fettSchlecht = ["butter", "sahne", "schmand", "crème", "speck", "schmalz", "salami", "wurst", "fettfleisch", "rippchen", "palmfett", "käse", "mayo", "frittier", "panier"];
+  const gutCount = count(entzuendungGut);
+  const schlechtCount = count(entzuendungSchlecht);
+  const entzuendung = schlechtCount === 0 && gutCount > 0 ? 2 : schlechtCount > gutCount ? 0 : 1;
+  const carbs = count(carbWords);
+  const kohlenhydrate = carbs === 0 ? 2 : carbs === 1 ? 1 : 0;
+  const fettGutCount = count(fettGut);
+  const fettSchlechtCount = count(fettSchlecht);
+  const fette = fettSchlechtCount === 0 && fettGutCount > 0 ? 2 : fettSchlechtCount > fettGutCount ? 0 : 1;
   return {
-    gemuese: has(gemueseWords) ? (vegCount > 1 ? 2 : 1) : 0,
-    protein: has(proteinWords) ? (protCount > 1 ? 2 : 1) : 0,
-    zucker: sugarCount >= 2 ? 0 : sugarCount === 1 ? 1 : 2,
+    entzuendung,
+    kohlenhydrate,
+    fette,
     note: "Automatische Regel-Schätzung (kein API-Schlüssel hinterlegt).",
     source: "regel",
   };
