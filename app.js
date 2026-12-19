@@ -319,6 +319,7 @@ function renderAll() {
 
 document.addEventListener("DOMContentLoaded", () => {
   $("#f-date").value = todayISO();
+  $("#f-date").max = todayISO();
   $("#f-time").value = nowTime();
 
   $("#entry-form").addEventListener("submit", async (ev) => {
@@ -338,7 +339,7 @@ document.addEventListener("DOMContentLoaded", () => {
         mealType: $("#f-type").value,
         text,
         scores,
-        total: scores.gemuese + scores.protein + scores.zucker,
+        total: PRIORITIES.reduce((sum, p) => sum + scores[p.key], 0),
         source: scores.source,
       };
       renderBadges(scores);
