@@ -155,42 +155,40 @@ function renderCalendar() {
 
   const today = new Date();
   today.setHours(12, 0, 0, 0);
-  const end = new Date(today);
-  end.setDate(end.getDate() + (7 - ((end.getDay() + 6) % 7) - 1));
   const weeks = 26;
+  const firstColDays = 7 - ((today.getDay() + 6) % 7);
   let lastMonth = -1;
+  let cursor = new Date(today);
 
-  for (let w = weeks - 1; w >= 0; w--) {
+  for (let w = 0; w < weeks; w++) {
     const col = document.createElement("div");
     col.className = "cal-col";
     const monthCell = document.createElement("div");
     monthCell.className = "cal-month";
-    const first = new Date(end);
-    first.setDate(first.getDate() - w * 7 - ((first.getDay() + 6) % 7));
-    const m = first.getMonth();
-    if (m !== lastMonth) {
-      monthCell.textContent = first.toLocaleDateString("de-DE", { month: "short" });
-      lastMonth = m;
+    if (cursor.getMonth() !== lastMonth) {
+      monthCell.textContent = cursor.toLocaleDateString("de-DE", { month: "short" });
+      lastMonth = cursor.getMonth();
     }
     col.appendChild(monthCell);
-    for (let d = 0; d < 7; d++) {
-      const date = new Date(end);
-      date.setDate(date.getDate() - w * 7 - d);
-      if (date > today) {
-        const spacer = document.createElement("div");
-        spacer.style.height = "15px";
-        col.appendChild(spacer);
-        continue;
-      }
+    const spacers = w === 0 ? 7 - firstColDays : 0;
+    for (let s = 0; s < spacers; s++) {
+      const spacer = document.createElement("div");
+      spacer.style.height = "15px";
+      col.appendChild(spacer);
+    }
+    const daysInCol = w === 0 ? firstColDays : 7;
+    for (let d = 0; d < daysInCol; d++) {
+      const date = new Date(cursor);
       const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
       const stats = dayStats(iso);
       const cell = document.createElement("button");
       cell.type = "button";
-      cell.className = "cal-cell" + (iso === todayISO() ? " today" : "");
+      cell.className = "cal-cell" + (w === 0 && d === 0 ? " today" : "");
       cell.style.background = heatColor(stats.pct);
       cell.title = `${date.toLocaleDateString("de-DE")} — ${stats.count ? `Ø ${stats.pct}% (${stats.count} Mahlzeit(en))` : "keine Einträge"}`;
       cell.addEventListener("click", () => openDay(iso));
       col.appendChild(cell);
+      cursor.setDate(cursor.getDate() + 1);
     }
     root.appendChild(col);
   }
