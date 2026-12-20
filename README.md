@@ -16,7 +16,7 @@ Eine übersichtliche Web-App, die dein Essverhalten als Heatmap visualisiert —
 
 ## Die drei Ansichten
 
-- **📅 Kalender**: GitHub-Contributions-Stil — ein Feld pro Tag, Farbe = Ø Tagesbewertung (rot → grün). Klick auf einen Tag zeigt alle Mahlzeiten des Tages.
+- **📅 Kalender**: GitHub-Contributions-Stil ab heute — ein Feld pro Tag, Farbe = Ø Tagesbewertung (rot → grün). Klick auf einen Tag zeigt alle Mahlzeiten des Tages.
 - **🍱 Mahlzeiten-Raster**: Zeilen = Frühstück/Mittag/Abend/Snack, Spalten = Wochentage — zeigt auf einen Blick, wo es hakt (letzte 8 Wochen).
 - **🎯 Prioritäten**: Wochenbalken je Priorität (letzte 8 Wochen) plus Gesamtprozent.
 
