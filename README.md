@@ -19,7 +19,7 @@ Eine übersichtliche Web-App, die dein Essverhalten als Heatmap visualisiert —
    - 🌿 **Antientzündliche Pflanzenstoffe** (10 %)
    - 🏭 **Ultra-Verarbeitung** (5 %)
 3. Erkenntnis-Modi: **KI** (Mistral-API-Schlüssel, in ⚙️ hinterlegt, bleibt nur lokal im Browser) oder **Regel-Logik** (Stichworte, Fallback) — die Formel rechnet in beiden Fällen identisch. Unbekannte Mahlzeiten erhalten neutrale Werte statt eines Bonus.
-4. Farbstufen: 🔴 0–24 entzündungsfördernd · 🟠 25–44 · 🟡 45–64 · 🟢 65–84 · 🟩 85–100 optimal.
+4. Farbstufen: 🔴 0–24 entzündungsfördernd · 🟠 25–44 · 🟡 45–64 · 🟢 65–84 · 🟣 85–100 optimal (fliederfarben — hebt echte Longevity-Mahlzeiten hervor, z. B. mit reichlich Omega-3).
 
 ## Die drei Ansichten
 

@@ -57,7 +57,7 @@ function stageColor(score) {
   if (score < 45) return "#e67e22";
   if (score < 65) return "#f2c037";
   if (score < 85) return "#7cb342";
-  return "#2e7d32";
+  return "#9b6bc3";
 }
 
 function stageWord(score) {
@@ -73,7 +73,7 @@ function calcScore(p) {
   const ballPart = (clamp(p.ballast, 0, 4) / 4) * WEIGHTS.ballast;
   const fettPart = (clamp(p.fett, 0, 4) / 4) * WEIGHTS.fett;
   const mufaPart = (clamp(p.mufa, 0, 4) / 4) * WEIGHTS.mufa;
-  const omegaPart = ((clamp(p.omega3, 0, 2) / 2) * 0.5 + (clamp(p.omega6, 0, 2) / 2) * 0.5) * WEIGHTS.omega;
+  const omegaPart = ((clamp(p.omega3, 0, 4) / 4) * 0.6 + (clamp(p.omega6, 0, 2) / 2) * 0.4) * WEIGHTS.omega;
   const proteinPart = (clamp(p.protein, 0, 4) / 4) * WEIGHTS.protein;
   const pflPart = (clamp(p.pflanze, 0, 4) / 4) * WEIGHTS.pflanze;
   const upfPart = (clamp(p.upf, 0, 4) / 4) * WEIGHTS.upf;
@@ -125,7 +125,7 @@ function heuristicParams(text) {
 
   if (!recognized) {
     return {
-      kh: 2, ballast: 2, fett: 2, mufa: 2, omega3: 1, omega6: 2, protein: 2, pflanze: 2, upf: 2,
+      kh: 2, ballast: 2, fett: 2, mufa: 2, omega3: 2, omega6: 2, protein: 2, pflanze: 2, upf: 2,
       note: "Regel-Schätzung: wenig erkannt — neutrale Mittelwerte. Für genaue Bewertung API-Schlüssel hinterlegen.",
       source: "regel",
     };
@@ -135,7 +135,7 @@ function heuristicParams(text) {
   const ballast = clamp(1 + whole.length + fiber.length, 0, 4);
   const fett = clamp(Math.round(2 - sat.length + good.length), 0, 4);
   const mufa = clamp(1 + mufaHits.length, 0, 4);
-  const omega3 = Math.min(2, o3hits.length);
+  const omega3 = clamp(o3hits.length * 2, 0, 4);
   const omega6 = clamp(2 - o6hits.length, 0, 2);
   const protein = clamp(Math.round(2 - pm.length * 1.5 - rm.length * 0.5 + gp.length * 0.5), 0, 4);
   const pflanze = clamp(1 + pl.length, 0, 4);
@@ -172,7 +172,7 @@ async function aiParams(text) {
     '- "ballast" 0-4: Ballaststoffgehalt (0 = keine Ballaststoffquellen, 4 = reichlich Gemüse, Hülsenfrüchte, Vollkorn, Nüsse, Beeren)',
     '- "fett" 0-4: Fettqualität — gesättigtes/trans Fett (0 = viel Butter, Sahne, Kaffeesahne, Speck, Gebäck, fettiges Fleisch; 4 = kaum gesättigtes Fett)',
     '- "mufa" 0-4: einfach ungesättigte Fettsäuren (0 = keine Quellen, 4 = reichlich Olivenöl, Rapsöl, Avocado, Nüsse, Mandeln, Oliven)',
-    '- "omega3" 0-2: enthält die Mahlzeit Omega-3-Quellen (fetter Fisch, Leinsamen, Chia, Walnüsse)? 0 = nein, 2 = klar ja',
+    '- "omega3" 0-4: Menge der Omega-3-Quellen (fetter Fisch, Leinsamen, Chia, Walnüsse)? 0 = keine, 2 = eine Quelle/normaler Portion, 4 = mehrere Quellen oder große Portion (z. B. Lachs + Walnüsse)',
     '- "omega6" 0-2: Omega-6-/Frittierlast (Sonnenblumenöl, Maisöl, Frittiertes)? 0 = hoch, 2 = gering',
     '- "protein" 0-4: Proteinquelle (0 = verarbeitetes Fleisch wie Wurst/Salami, 2 = neutral oder keine, 4 = Fisch/Hülsenfrüchte/pflanzlich)',
     '- "pflanze" 0-4: antientzündliche Pflanzenstoffe (Gemüse, Beeren, Kräuter, Polyphenole)? 0 = keine, 4 = reichlich',
@@ -203,7 +203,7 @@ async function aiParams(text) {
     ballast: c04(parsed.ballast),
     fett: c04(parsed.fett),
     mufa: c04(parsed.mufa),
-    omega3: c02(parsed.omega3),
+    omega3: c04(parsed.omega3),
     omega6: c02(parsed.omega6),
     protein: c04(parsed.protein),
     pflanze: c04(parsed.pflanze),
