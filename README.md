@@ -9,14 +9,21 @@ Eine übersichtliche Web-App, die dein Essverhalten als Heatmap visualisiert —
 ## So funktioniert's
 
 1. Mahlzeit eintragen: Datum, Uhrzeit, Mahlzeitentyp und eine kurze Beschreibung (z. B. „Lachs mit Brokkoli und Olivenöl").
-2. Die App bewertet die Mahlzeit pro Priorität mit 0 (schwach), 1 (okay) oder 2 (gut):
-   - **KI-Modus**: mit einem Mistral-API-Schlüssel (in den Einstellungen ⚙️ hinterlegen, kostenlos auf [console.mistral.ai](https://console.mistral.ai)). Der Schlüssel bleibt nur lokal im Browser.
-   - **Regel-Modus**: ohne Schlüssel schätzt eine einfache Stichwort-Logik die Bewertungen.
-3. Speichern — die Heatmap aktualisiert sich sofort.
+2. Die App schätzt aus der Beschreibung **8 Parameter** (jeweils 0–4, Omega-Werte 0–2) und berechnet daraus mit einer festen Formel die **Punktzahl 0–100**:
+   - 🍞 **Kohlenhydrat-Qualität** (25 %) — raffinierte KH vs. ballaststoffreich
+   - 🌾 **Ballaststoffe** (10 %)
+   - 🧈 **Gesättigte/trans Fette** (20 %) — Abzug für Butter, Sahne, Kaffeesahne, Speck, Gebäck
+   - 🫒 **Einfach ungesättigte FS** (10 %) — Olivenöl, Rapsöl, Avocado, Nüsse
+   - 🐟 **Omega-3 : Omega-6-Verhältnis** (10 %)
+   - 🍳 **Protein-Quelle** (10 %) — verarbeitetes Fleisch = Abzug, Fisch/pflanzlich = Plus
+   - 🌿 **Antientzündliche Pflanzenstoffe** (10 %)
+   - 🏭 **Ultra-Verarbeitung** (5 %)
+3. Erkenntnis-Modi: **KI** (Mistral-API-Schlüssel, in ⚙️ hinterlegt, bleibt nur lokal im Browser) oder **Regel-Logik** (Stichworte, Fallback) — die Formel rechnet in beiden Fällen identisch. Unbekannte Mahlzeiten erhalten neutrale Werte statt eines Bonus.
+4. Farbstufen: 🔴 0–24 entzündungsfördernd · 🟠 25–44 · 🟡 45–64 · 🟢 65–84 · 🟣 85–100 optimal (fliederfarben — hebt echte Longevity-Mahlzeiten hervor, z. B. mit reichlich Omega-3).
 
 ## Die drei Ansichten
 
-- **📅 Kalender**: GitHub-Contributions-Stil ab heute — ein Feld pro Tag, Farbe = Ø Tagesbewertung (rot → grün). Klick auf einen Tag zeigt alle Mahlzeiten des Tages.
+- **📅 Kalender**: waagerechte Zeile ab heute — ein Feld pro Tag, Farbe = Tagesbewertung (0–100). Klick auf einen Tag zeigt alle Mahlzeiten des Tages.
 - **🍱 Mahlzeiten-Raster**: Zeilen = Frühstück/Mittag/Abend/Snack, Spalten = Wochentage — zeigt auf einen Blick, wo es hakt (letzte 8 Wochen).
 - **🎯 Prioritäten**: Wochenbalken je Priorität (letzte 8 Wochen) plus Gesamtprozent.
 

@@ -123,17 +123,16 @@ input:focus, select:focus, textarea:focus {
 .legend-scale { display: inline-flex; gap: 2px; }
 .legend-scale i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
 
-.calendar { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 6px; }
-.cal-col { display: flex; flex-direction: column; gap: 3px; }
-.cal-month { font-size: 10px; color: var(--muted); height: 14px; text-align: left; }
+.calendar { display: block; }
+.cal-strip { display: flex; gap: 4px; overflow-x: auto; padding: 4px 2px 8px; }
 .cal-cell {
-  width: 15px; height: 15px; border-radius: 4px; cursor: pointer;
+  flex: 0 0 16px; width: 16px; height: 16px; border-radius: 4px; cursor: pointer;
   background: #e8ece9; border: none; padding: 0;
 }
 .cal-cell:hover { outline: 2px solid var(--accent); }
 .cal-cell.today { outline: 2px solid var(--text); }
-.cal-daylabels { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: var(--muted); }
-.cal-daylabels span { height: 15px; line-height: 15px; }
+.cal-months { display: flex; gap: 4px; overflow: hidden; }
+.cal-month-label { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 
 .grid-view { overflow-x: auto; }
 .grid-table { border-collapse: collapse; width: 100%; min-width: 520px; }
