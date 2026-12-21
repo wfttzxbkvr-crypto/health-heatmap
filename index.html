@@ -44,9 +44,9 @@
     </form>
     <div id="rating-result" class="rating-result hidden">
       <div class="score-badges">
-        <span class="badge" id="badge-entzuendung"></span>
-        <span class="badge" id="badge-kohlenhydrate"></span>
-        <span class="badge" id="badge-fette"></span>
+        <span class="badge" id="badge-anti"></span>
+        <span class="badge" id="badge-kh"></span>
+        <span class="badge" id="badge-fett"></span>
       </div>
       <p id="rating-note" class="rating-note"></p>
       <div class="form-actions">
@@ -67,13 +67,13 @@
       <div class="card-head">
         <h2>Tagesübersicht</h2>
         <div class="legend">
-          <span>wenig gesund</span>
-          <span class="legend-scale"><i style="--c:#e15759"></i><i style="--c:#f2a541"></i><i style="--c:#8fbf5a"></i><i style="--c:#3f9b57"></i></span>
-          <span>sehr gesund</span>
+          <span>ungünstig</span>
+          <span class="legend-scale"><i style="--c:#d64545"></i><i style="--c:#e67e22"></i><i style="--c:#f2c037"></i><i style="--c:#7cb342"></i><i style="--c:#2e7d32"></i></span>
+          <span>optimal</span>
         </div>
       </div>
       <div id="calendar" class="calendar"></div>
-      <p class="hint">Farbe = Ø Tagesbewertung. Klicke auf einen Tag, um die Mahlzeiten zu sehen.</p>
+      <p class="hint">Ein Feld pro Tag ab heute, waagerecht — Farbe = Tagesbewertung (0–100 Punkte). Klicke auf einen Tag, um die Mahlzeiten zu sehen.</p>
     </div>
   </section>
 
@@ -81,7 +81,7 @@
     <div class="card">
       <div class="card-head"><h2>Mahlzeiten-Raster (letzte 8 Wochen)</h2></div>
       <div id="grid" class="grid-view"></div>
-      <p class="hint">Zeilen = Mahlzeitentyp, Spalten = Wochentag. Zahl = Ø Bewertung (0–6) und Anzahl Einträge.</p>
+      <p class="hint">Zeilen = Mahlzeitentyp, Spalten = Wochentag. Zahl = Ø Bewertung (0–100) und Anzahl Einträge.</p>
     </div>
   </section>
 

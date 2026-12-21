@@ -1,15 +1,18 @@
 "use strict";
 
-const PRIORITIES = [
-  { key: "entzuendung", label: "🌿 Antientzündlichkeit", question: "Wirkt die Mahlzeit eher entzündungshemmend (Gemüse, Beeren, Fettfisch, Olivenöl, Kurkuma, Ingwer, Nüsse) statt entzündungsfördernd (Zucker, Weißmehl, Frittiertes, verarbeitetes Fleisch, viel Alkohol)?" },
-  { key: "kohlenhydrate", label: "🍞 Wenig Kohlenhydrate", question: "Ist die Mahlzeit arm an starken Kohlenhydraten (Brot, Nudeln, Reis, Kartoffeln, Zucker, Süßes)?" },
-  { key: "fette", label: "🥑 Gute Fette", question: "Setzt die Mahlzeit auf einfach- und mehrfach ungesättigte Fette mit gutem Omega-3-zu-Omega-6-Verhältnis (Olivenöl, Rapsöl, Leinöl, Nüsse, Avocado, Fettfisch) statt auf tierische Fette (Butter, Sahne, Speck, Wurst, fettiges Fleisch)?" },
+const WEIGHTS = { kh: 25, ballast: 10, fett: 20, mufa: 10, omega: 10, protein: 10, pflanze: 10, upf: 5 };
+
+const PRIORITY_META = [
+  { key: "anti", label: "🌿 Antientzündlichkeit" },
+  { key: "kh", label: "🍞 Wenig Kohlenhydrate" },
+  { key: "fett", label: "🥑 Gute Fette" },
 ];
 
 const MEAL_TYPES = ["Frühstück", "Mittagessen", "Abendessen", "Snack"];
-const STORE_KEY = "healthHeatmap.entries.v1";
+const STORE_KEY = "healthHeatmap.entries.v3";
 const KEY_STORE = "healthHeatmap.apiKey";
 const MODEL = "mistral-small-latest";
+const CALENDAR_DAYS = 120;
 
 let entries = loadEntries();
 let pending = null;
@@ -19,7 +22,8 @@ const $ = (sel) => document.querySelector(sel);
 function loadEntries() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const list = raw ? JSON.parse(raw) : [];
+    return list.filter((e) => e && e.params && typeof e.score === "number");
   } catch {
     return [];
   }
@@ -43,61 +47,138 @@ function nowTime() {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-function scoreWord(s) {
-  return s === 2 ? "gut" : s === 1 ? "okay" : "schwach";
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
 }
 
-function scorePct(s) {
-  return Math.round((s / 2) * 100);
+function stageColor(score) {
+  if (score === null || score === undefined || Number.isNaN(score)) return "#e8ece9";
+  if (score < 25) return "#d64545";
+  if (score < 45) return "#e67e22";
+  if (score < 65) return "#f2c037";
+  if (score < 85) return "#7cb342";
+  return "#2e7d32";
 }
 
-function heatColor(pct) {
-  if (pct === null) return "#e8ece9";
-  const clamped = Math.max(0, Math.min(100, pct));
-  const hue = Math.round((clamped / 100) * 120);
-  return `hsl(${hue}, 55%, ${72 - clamped * 0.12}%)`;
+function stageWord(score) {
+  if (score < 25) return "entzündungsfördernd";
+  if (score < 45) return "ungünstig";
+  if (score < 65) return "mittelmäßig";
+  if (score < 85) return "günstig";
+  return "optimal";
 }
 
-function dayStats(iso) {
-  const dayEntries = entries.filter((e) => e.date === iso);
-  if (!dayEntries.length) return { pct: null, count: 0, total: 0 };
-  const total = dayEntries.reduce((sum, e) => sum + e.total, 0);
-  return { pct: Math.round((total / (dayEntries.length * 6)) * 100), count: dayEntries.length, total };
-}
-
-function heuristicScore(text) {
-  const t = text.toLowerCase();
-  const count = (words) => words.filter((w) => t.includes(w)).length;
-  const entzuendungGut = ["gemüse", "beere", "blattgrün", "spinat", "brokkoli", "lachs", "makrele", "hering", "sardine", "fettfisch", "olivenöl", "kurkuma", "ingwer", "walnuss", "nuss", "chiasamen", "leinsamen", "leinöl", "avocado", "grüner tee", "beeren", "knoblauch", "zentimeter"];
-  const entzuendungSchlecht = ["zucker", "süß", "weißmehl", "weißbrot", "toast", "frittier", "pommes", "chips", "wurst", "salami", "fast food", "fertig", "alkohol", "bier", "cola", "limo", "donut", "kuchen", "speck"];
-  const carbWords = ["brot", "brötchen", "nudeln", "pasta", "spaghetti", "reis", "kartoffel", "pommes", "zucker", "süß", "haferflocken", "müsli", "cerealien", "pizza", "kuchen", "keks", "toast", "baguette", "couscous", "bulgur", "quinoa"];
-  const fettGut = ["olivenöl", "rapsöl", "leinöl", "leinsamen", "chiasamen", "walnuss", "nuss", "mandel", "avocado", "lachs", "makrele", "hering", "sardine", "fettfisch", "omega-3", "omega 3"];
-  const fettSchlecht = ["butter", "sahne", "schmand", "crème", "speck", "schmalz", "salami", "wurst", "fettfleisch", "rippchen", "palmfett", "käse", "mayo", "frittier", "panier"];
-  const gutCount = count(entzuendungGut);
-  const schlechtCount = count(entzuendungSchlecht);
-  const entzuendung = schlechtCount === 0 && gutCount > 0 ? 2 : schlechtCount > gutCount ? 0 : 1;
-  const carbs = count(carbWords);
-  const kohlenhydrate = carbs === 0 ? 2 : carbs === 1 ? 1 : 0;
-  const fettGutCount = count(fettGut);
-  const fettSchlechtCount = count(fettSchlecht);
-  const fette = fettSchlechtCount === 0 && fettGutCount > 0 ? 2 : fettSchlechtCount > fettGutCount ? 0 : 1;
+function calcScore(p) {
+  const khPart = (clamp(p.kh, 0, 4) / 4) * WEIGHTS.kh;
+  const ballPart = (clamp(p.ballast, 0, 4) / 4) * WEIGHTS.ballast;
+  const fettPart = (clamp(p.fett, 0, 4) / 4) * WEIGHTS.fett;
+  const mufaPart = (clamp(p.mufa, 0, 4) / 4) * WEIGHTS.mufa;
+  const omegaPart = ((clamp(p.omega3, 0, 2) / 2) * 0.5 + (clamp(p.omega6, 0, 2) / 2) * 0.5) * WEIGHTS.omega;
+  const proteinPart = (clamp(p.protein, 0, 4) / 4) * WEIGHTS.protein;
+  const pflPart = (clamp(p.pflanze, 0, 4) / 4) * WEIGHTS.pflanze;
+  const upfPart = (clamp(p.upf, 0, 4) / 4) * WEIGHTS.upf;
   return {
-    entzuendung,
-    kohlenhydrate,
-    fette,
-    note: "Automatische Regel-Schätzung (kein API-Schlüssel hinterlegt).",
+    score: Math.round(khPart + ballPart + fettPart + mufaPart + omegaPart + proteinPart + pflPart + upfPart),
+    khPct: Math.round((khPart / WEIGHTS.kh) * 100),
+    fettPct: Math.round(((fettPart + mufaPart + omegaPart) / (WEIGHTS.fett + WEIGHTS.mufa + WEIGHTS.omega)) * 100),
+    antiPct: Math.round(((ballPart + fettPart + mufaPart + omegaPart + proteinPart + pflPart + upfPart) / 75) * 100),
+  };
+}
+
+const REFINED = ["zucker", "süß", "nougat", "schokolade", "keks", "kuchen", "gebäck", "croissant", "brioche", "toast", "weißbrot", "brötchen", "nutella", "marmelade", "honig", "cola", "limo", "limonade", "saft", "donut", "berliner", "waffel", "pfannkuchen", "crêpe", "crepe", "riegel", "gummibär", "karamell", "muffin", "brownie", "torte", "milchreis", "pudding"];
+const STARCH = ["brot", "nudeln", "pasta", "spaghetti", "reis", "kartoffel", "pommes", "müsli", "pizza", "baguette", "couscous", "gnocchi", "knödel", "spätzle", "fladenbrot"];
+const WHOLEGOOD = ["vollkorn", "hülsenfrücht", "linsen", "kichererbsen", "bohnen", "quinoa", "haferflocken", "haferbrei", "ballaststoff"];
+const FIBER = ["gemüse", "obst", "salat", "beere", "brokkoli", "spinat", "karotte", "möhre", "tomate", "gurke", "paprika", "zucchini", "apfel", "birne", "haferflocken", "haferbrei", "vollkorn", "linsen", "bohnen", "kichererbsen", "hülsenfrücht", "quinoa", "nuss", "mandel", "chiasamen", "leinsamen", "kohl", "rosenkohl", "blumenkohl", "fenchel", "artischocke"];
+const MUFA = ["olivenöl", "rapsöl", "avocado", "nuss", "mandel", "erdnuss", "oliven", "haselnuss", "macadamia"];
+const SATFAT = ["butter", "sahne", "schmand", "crème", "kaffeesahne", "speck", "schmalz", "salami", "wurst", "käse", "palmfett", "kokosfett", "fettfleisch", "rippchen", "frittier", "panier", "croissant", "gebäck", "nougat"];
+const GOODFAT = ["olivenöl", "rapsöl", "leinöl", "leinsamen", "chiasamen", "walnuss", "nuss", "mandel", "avocado", "lachs", "makrele", "hering", "sardine", "fettfisch", "omega-3"];
+const OMEGA3SRC = ["lachs", "makrele", "hering", "sardine", "fettfisch", "leinsamen", "leinöl", "chiasamen", "walnuss", "thunfisch"];
+const OMEGA6BAD = ["sonnenblumenöl", "distelöl", "maisöl", "frittier", "fastfood", "chips", "mayo", "fertig"];
+const PROCMEAT = ["wurst", "salami", "schinken", "speck", "fleischkäse", "hotdog", "nuggets", "leberkäse", "wiener"];
+const REDMEAT = ["rind", "schweine", "steak", "hackfleisch", "lamm", "schnitzel"];
+const GOODPROT = ["lachs", "makrele", "hering", "sardine", "forelle", "fisch", "tofu", "tempeh", "linsen", "kichererbsen", "bohnen", "hülsenfrücht", "quark", "skyr", "joghurt", "ei", "eier"];
+const PLANTS = ["gemüse", "obst", "salat", "beere", "spinat", "brokkoli", "blattgrün", "karotte", "möhre", "tomate", "gurke", "paprika", "zucchini", "apfel", "birne", "orange", "apfelsine", "trauben", "melone", "mango", "avocado", "kurkuma", "ingwer", "knoblauch", "grüner tee", "hülsenfrücht", "linsen", "bohnen", "kichererbsen", "olive", "kohl", "rucola", "feldsalat", "krauter", "kräuter"];
+const PROCESSED = ["fertig", "instant", "verarbeitet", "nuggets", "chips", "fastfood", "nougatcreme", "kaffeesahne", "riegel", "konserv", "tütensuppe", "fritz-kola", "sojadrink gesüßt", "creme", "streich"];
+
+function hitsIn(text, words) {
+  return words.filter((w) => text.includes(w));
+}
+
+function heuristicParams(text) {
+  const t = text.toLowerCase();
+  const refined = hitsIn(t, REFINED);
+  const starch = hitsIn(t, STARCH);
+  const whole = hitsIn(t, WHOLEGOOD);
+  const fiber = hitsIn(t, FIBER);
+  const mufaHits = hitsIn(t, MUFA);
+  const sat = hitsIn(t, SATFAT);
+  const good = hitsIn(t, GOODFAT);
+  const o3hits = hitsIn(t, OMEGA3SRC);
+  const o6hits = hitsIn(t, OMEGA6BAD);
+  const pm = hitsIn(t, PROCMEAT);
+  const rm = hitsIn(t, REDMEAT);
+  const gp = hitsIn(t, GOODPROT);
+  const pl = hitsIn(t, PLANTS);
+  const proc = hitsIn(t, PROCESSED);
+
+  const recognized = refined.length + starch.length + whole.length + fiber.length + mufaHits.length + sat.length + good.length + o3hits.length + o6hits.length + pm.length + rm.length + gp.length + pl.length + proc.length;
+
+  if (!recognized) {
+    return {
+      kh: 2, ballast: 2, fett: 2, mufa: 2, omega3: 1, omega6: 2, protein: 2, pflanze: 2, upf: 2,
+      note: "Regel-Schätzung: wenig erkannt — neutrale Mittelwerte. Für genaue Bewertung API-Schlüssel hinterlegen.",
+      source: "regel",
+    };
+  }
+
+  const kh = clamp(Math.round(2 + whole.length - refined.length - starch.length * 0.5), 0, 4);
+  const ballast = clamp(1 + whole.length + fiber.length, 0, 4);
+  const fett = clamp(Math.round(2 - sat.length + good.length), 0, 4);
+  const mufa = clamp(1 + mufaHits.length, 0, 4);
+  const omega3 = Math.min(2, o3hits.length);
+  const omega6 = clamp(2 - o6hits.length, 0, 2);
+  const protein = clamp(Math.round(2 - pm.length * 1.5 - rm.length * 0.5 + gp.length * 0.5), 0, 4);
+  const pflanze = clamp(1 + pl.length, 0, 4);
+  const upf = clamp(4 - proc.length, 0, 4);
+
+  const parts = [];
+  if (refined.length) parts.push(`raffinierte Kohlenhydrate (${refined.slice(0, 3).join(", ")})`);
+  if (starch.length) parts.push(`Stärke-Beilagen (${starch.slice(0, 3).join(", ")})`);
+  if (whole.length || fiber.length) parts.push(`Ballaststoffe (${[...new Set([...whole, ...fiber])].slice(0, 3).join(", ")})`);
+  else parts.push("keine Ballaststoffquellen erkannt");
+  if (sat.length) parts.push(`gesättigte Fette (${sat.slice(0, 3).join(", ")})`);
+  if (mufaHits.length) parts.push(`einfach ungesättigte FS (${mufaHits.slice(0, 3).join(", ")})`);
+  if (good.length) parts.push(`gute Fette (${good.slice(0, 3).join(", ")})`);
+  if (o3hits.length) parts.push(`Omega-3-Quellen (${o3hits.slice(0, 3).join(", ")})`);
+  if (pm.length) parts.push(`verarbeitetes Fleisch (${pm.slice(0, 3).join(", ")})`);
+  if (proc.length) parts.push(`stark verarbeitet (${proc.slice(0, 3).join(", ")})`);
+  if (pl.length) parts.push(`Pflanzenstoffe (${pl.slice(0, 3).join(", ")})`);
+  else parts.push("keine Pflanzenstoffe erkannt");
+
+  return {
+    kh, ballast, fett, mufa, omega3, omega6, protein, pflanze, upf,
+    note: "Regel-Schätzung. " + parts.join("; ") + ".",
     source: "regel",
   };
 }
 
-async function aiScore(text) {
+async function aiParams(text) {
   const key = apiKey();
-  if (!key) return heuristicScore(text);
+  if (!key) return null;
   const system = [
-    "Du bewertest Mahlzeiten für einen Nutzer, der gesünder essen will.",
-    "Bewerte die beschriebene Mahlzeit für jede Priorität mit einer ganzen Zahl 0 (schlecht), 1 (okay) oder 2 (gut).",
-    ...PRIORITIES.map((p) => `- "${p.key}": ${p.question}`),
-    'Antworte ausschließlich als JSON-Objekt: {"gemuese": <0-2>, "protein": <0-2>, "zucker": <0-2>, "note": "<max. 1 kurzer Satz auf Deutsch>"}',
+    "Du bewertest Mahlzeiten für Longevity und Antientzündlichkeit.",
+    "Schätze aus der Mahlzeitenbeschreibung diese Parameter als ganze Zahlen:",
+    '- "kh" 0-4: Kohlenhydrat-Qualität (0 = viel Zucker/Weißmehl/Gebäck/Süßgetränke, 4 = kaum raffinierte KH oder ballaststoffreich/vollkorn)',
+    '- "ballast" 0-4: Ballaststoffgehalt (0 = keine Ballaststoffquellen, 4 = reichlich Gemüse, Hülsenfrüchte, Vollkorn, Nüsse, Beeren)',
+    '- "fett" 0-4: Fettqualität — gesättigtes/trans Fett (0 = viel Butter, Sahne, Kaffeesahne, Speck, Gebäck, fettiges Fleisch; 4 = kaum gesättigtes Fett)',
+    '- "mufa" 0-4: einfach ungesättigte Fettsäuren (0 = keine Quellen, 4 = reichlich Olivenöl, Rapsöl, Avocado, Nüsse, Mandeln, Oliven)',
+    '- "omega3" 0-2: enthält die Mahlzeit Omega-3-Quellen (fetter Fisch, Leinsamen, Chia, Walnüsse)? 0 = nein, 2 = klar ja',
+    '- "omega6" 0-2: Omega-6-/Frittierlast (Sonnenblumenöl, Maisöl, Frittiertes)? 0 = hoch, 2 = gering',
+    '- "protein" 0-4: Proteinquelle (0 = verarbeitetes Fleisch wie Wurst/Salami, 2 = neutral oder keine, 4 = Fisch/Hülsenfrüchte/pflanzlich)',
+    '- "pflanze" 0-4: antientzündliche Pflanzenstoffe (Gemüse, Beeren, Kräuter, Polyphenole)? 0 = keine, 4 = reichlich',
+    '- "upf" 0-4: Verarbeitungsgrad (0 = stark ultra-verarbeitet, 4 = frisch/unverarbeitet)',
+    "Berücksichtige auch typische Portionsgrößen (z. B. 4 Croissants = viel raffinierte KH und gesättigtes Fett).",
+    'Antworte ausschließlich als JSON: {"kh":0-4,"ballast":0-4,"fett":0-4,"mufa":0-4,"omega3":0-2,"omega6":0-2,"protein":0-4,"pflanze":0-4,"upf":0-4,"note":"<max. 1 kurzer Satz zu den Haupttreibern>"}',
   ].join("\n");
   const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
     method: "POST",
@@ -115,22 +196,53 @@ async function aiScore(text) {
   if (!res.ok) throw new Error(`API-Fehler ${res.status}`);
   const data = await res.json();
   const parsed = JSON.parse(data.choices[0].message.content);
-  const clamp = (v) => Math.max(0, Math.min(2, Number(v) || 0));
+  const c04 = (v) => clamp(Math.round(Number(v) || 0), 0, 4);
+  const c02 = (v) => clamp(Math.round(Number(v) || 0), 0, 2);
   return {
-    gemuese: clamp(parsed.gemuese),
-    protein: clamp(parsed.protein),
-    zucker: clamp(parsed.zucker),
+    kh: c04(parsed.kh),
+    ballast: c04(parsed.ballast),
+    fett: c04(parsed.fett),
+    mufa: c04(parsed.mufa),
+    omega3: c02(parsed.omega3),
+    omega6: c02(parsed.omega6),
+    protein: c04(parsed.protein),
+    pflanze: c04(parsed.pflanze),
+    upf: c04(parsed.upf),
     note: String(parsed.note || "").slice(0, 200),
     source: "ki",
   };
 }
 
-function renderBadges(scores) {
-  for (const p of PRIORITIES) {
-    const el = $(`#badge-${p.key}`);
-    const s = scores[p.key];
-    el.textContent = `${p.label}: ${scorePct(s)}% (${scoreWord(s)})`;
-    el.className = "badge " + (s === 2 ? "good" : s === 1 ? "mid" : "bad");
+async function rateMeal(text) {
+  if (apiKey()) {
+    try {
+      return await aiParams(text);
+    } catch (err) {
+      const fallback = heuristicParams(text);
+      fallback.note = `KI nicht verfügbar (${err.message}) — Regel-Schätzung. ` + fallback.note;
+      return fallback;
+    }
+  }
+  return heuristicParams(text);
+}
+
+function dayStats(iso) {
+  const dayEntries = entries.filter((e) => e.date === iso);
+  if (!dayEntries.length) return { pct: null, count: 0 };
+  const avg = dayEntries.reduce((sum, e) => sum + e.score, 0) / dayEntries.length;
+  return { pct: Math.round(avg), count: dayEntries.length };
+}
+
+function renderBadges(c) {
+  const badges = [
+    ["#badge-anti", PRIORITY_META[0].label, c.antiPct],
+    ["#badge-kh", PRIORITY_META[1].label, c.khPct],
+    ["#badge-fett", PRIORITY_META[2].label, c.fettPct],
+  ];
+  for (const [sel, label, pct] of badges) {
+    const el = $(sel);
+    el.textContent = `${label}: ${pct}% (${stageWord(pct)})`;
+    el.className = "badge " + (pct >= 65 ? "good" : pct >= 45 ? "mid" : "bad");
   }
 }
 
@@ -148,50 +260,50 @@ function renderAiStatus() {
 function renderCalendar() {
   const root = $("#calendar");
   root.innerHTML = "";
-  const dayLabels = document.createElement("div");
-  dayLabels.className = "cal-daylabels";
-  dayLabels.innerHTML = "<span></span><span>Mo</span><span></span><span>Mi</span><span></span><span>Fr</span><span></span>";
-  root.appendChild(dayLabels);
-
+  const strip = document.createElement("div");
+  strip.className = "cal-strip";
+  const months = document.createElement("div");
+  months.className = "cal-months";
+  const CELL = 20;
   const today = new Date();
   today.setHours(12, 0, 0, 0);
-  const weeks = 26;
-  const firstColDays = 7 - ((today.getDay() + 6) % 7);
-  let lastMonth = -1;
-  let cursor = new Date(today);
+  let cur = new Date(today);
+  let segMonth = cur.getMonth();
+  let segName = cur.toLocaleDateString("de-DE", { month: "long" });
+  let segCount = 0;
 
-  for (let w = 0; w < weeks; w++) {
-    const col = document.createElement("div");
-    col.className = "cal-col";
-    const monthCell = document.createElement("div");
-    monthCell.className = "cal-month";
-    if (cursor.getMonth() !== lastMonth) {
-      monthCell.textContent = cursor.toLocaleDateString("de-DE", { month: "short" });
-      lastMonth = cursor.getMonth();
+  const flush = () => {
+    if (!segCount) return;
+    const label = document.createElement("div");
+    label.className = "cal-month-label";
+    label.style.width = segCount * CELL + "px";
+    label.textContent = segName;
+    months.appendChild(label);
+  };
+
+  for (let i = 0; i < CALENDAR_DAYS; i++) {
+    const date = new Date(cur);
+    if (date.getMonth() !== segMonth) {
+      flush();
+      segMonth = date.getMonth();
+      segName = date.toLocaleDateString("de-DE", { month: "long" });
+      segCount = 0;
     }
-    col.appendChild(monthCell);
-    const spacers = w === 0 ? 7 - firstColDays : 0;
-    for (let s = 0; s < spacers; s++) {
-      const spacer = document.createElement("div");
-      spacer.style.height = "15px";
-      col.appendChild(spacer);
-    }
-    const daysInCol = w === 0 ? firstColDays : 7;
-    for (let d = 0; d < daysInCol; d++) {
-      const date = new Date(cursor);
-      const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      const stats = dayStats(iso);
-      const cell = document.createElement("button");
-      cell.type = "button";
-      cell.className = "cal-cell" + (w === 0 && d === 0 ? " today" : "");
-      cell.style.background = heatColor(stats.pct);
-      cell.title = `${date.toLocaleDateString("de-DE")} — ${stats.count ? `Ø ${stats.pct}% (${stats.count} Mahlzeit(en))` : "keine Einträge"}`;
-      cell.addEventListener("click", () => openDay(iso));
-      col.appendChild(cell);
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    root.appendChild(col);
+    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const stats = dayStats(iso);
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "cal-cell" + (i === 0 ? " today" : "");
+    cell.style.background = stageColor(stats.pct);
+    cell.title = `${date.toLocaleDateString("de-DE")} — ${stats.count ? `${stats.pct} Punkte (${stageWord(stats.pct)})` : "keine Einträge"}`;
+    cell.addEventListener("click", () => openDay(iso));
+    strip.appendChild(cell);
+    segCount++;
+    cur.setDate(cur.getDate() + 1);
   }
+  flush();
+  root.appendChild(strip);
+  root.appendChild(months);
 }
 
 function weeksAgoISO(n) {
@@ -216,9 +328,8 @@ function renderGrid() {
       if (!cellEntries.length) {
         html += '<td class="grid-cell empty">–</td>';
       } else {
-        const avg = cellEntries.reduce((s, e) => s + e.total, 0) / cellEntries.length;
-        const pct = Math.round((avg / 6) * 100);
-        html += `<td class="grid-cell" style="background:${heatColor(pct)}">${avg.toFixed(1)} <small>(${cellEntries.length})</small></td>`;
+        const avg = cellEntries.reduce((s, e) => s + e.score, 0) / cellEntries.length;
+        html += `<td class="grid-cell" style="background:${stageColor(avg)}">${Math.round(avg)} <small>(${cellEntries.length})</small></td>`;
       }
     }
     html += "</tr>";
@@ -231,24 +342,24 @@ function renderPriorities() {
   const root = $("#priorities");
   const weeks = 8;
   let html = "";
-  for (const p of PRIORITIES) {
+  for (const p of PRIORITY_META) {
     const bars = [];
     for (let w = weeks - 1; w >= 0; w--) {
       const since = weeksAgoISO(w + 1);
       const until = weeksAgoISO(w);
       const scoped = entries.filter((e) => e.date > since && e.date <= until);
       if (scoped.length) {
-        const avg = scoped.reduce((s, e) => s + e.scores[p.key], 0) / scoped.length;
-        bars.push({ label: w === 0 ? "jetzt" : `-${w}W`, pct: scorePct(avg) });
+        const avg = scoped.reduce((s, e) => s + calcScore(e.params)[p.key + "Pct"], 0) / scoped.length;
+        bars.push({ label: w === 0 ? "jetzt" : `-${w}W`, pct: Math.round(avg) });
       } else {
         bars.push({ label: w === 0 ? "jetzt" : `-${w}W`, pct: null });
       }
     }
-    const all = entries.map((e) => e.scores[p.key]);
-    const overall = all.length ? Math.round((all.reduce((a, b) => a + b, 0) / all.length / 2) * 100) : null;
+    const all = entries.map((e) => calcScore(e.params)[p.key + "Pct"]);
+    const overall = all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : null;
     html += `<div class="priority-row">
       <div class="priority-head"><span>${p.label}</span><span class="pct">${overall === null ? "keine Daten" : overall + " %"}</span></div>
-      <div class="priority-bars">${bars.map((b) => `<div class="pbar"><i style="height:${b.pct === null ? 0 : b.pct}%;background:${heatColor(b.pct)}"></i><span>${b.label}</span></div>`).join("")}</div>
+      <div class="priority-bars">${bars.map((b) => `<div class="pbar"><i style="height:${b.pct === null ? 0 : b.pct}%;background:${stageColor(b.pct)}"></i><span>${b.label}</span></div>`).join("")}</div>
     </div>`;
   }
   if (!entries.length) html = '<p class="priority-empty">Noch keine Einträge — trage oben deine erste Mahlzeit ein.</p>';
@@ -266,9 +377,8 @@ function renderRecent() {
   for (const e of sorted) {
     const row = document.createElement("div");
     row.className = "recent-item";
-    const pct = Math.round((e.total / 6) * 100);
     row.innerHTML = `<div><strong>${e.mealType}</strong> — ${e.text.length > 70 ? e.text.slice(0, 70) + "…" : e.text}</div>
-      <span class="meta">${e.date.split("-").reverse().join(".")} · <span style="color:${heatColor(pct)};font-weight:700">${pct}%</span></span>
+      <span class="meta">${e.date.split("-").reverse().join(".")} · <span style="color:${stageColor(e.score)};font-weight:700">${e.score}</span></span>
       <button class="del" title="Löschen">🗑</button>`;
     row.querySelector(".del").addEventListener("click", () => {
       entries = entries.filter((x) => x.id !== e.id);
@@ -289,11 +399,10 @@ function openDay(iso) {
   } else {
     root.innerHTML = "";
     for (const e of dayEntries) {
-      const pct = Math.round((e.total / 6) * 100);
       const item = document.createElement("div");
       item.className = "recent-item";
       item.innerHTML = `<div><strong>${e.time} · ${e.mealType}</strong><br>${e.text}</div>
-        <span class="meta">${pct}%<br><small>${e.source === "ki" ? "KI" : "Regel"}</small></span>
+        <span class="meta">${e.score} · ${stageWord(e.score)}<br><small>${e.source === "ki" ? "KI" : "Regel"}</small></span>
         <button class="del" title="Löschen">🗑</button>`;
       item.querySelector(".del").addEventListener("click", () => {
         entries = entries.filter((x) => x.id !== e.id);
@@ -329,23 +438,25 @@ document.addEventListener("DOMContentLoaded", () => {
     $("#rate-status").textContent = apiKey() ? "KI bewertet …" : "Regeln werten aus …";
     $("#rating-result").classList.add("hidden");
     try {
-      const scores = await aiScore(text);
+      const params = await rateMeal(text);
+      const c = calcScore(params);
       pending = {
         id: crypto.randomUUID(),
         date: $("#f-date").value,
         time: $("#f-time").value,
         mealType: $("#f-type").value,
         text,
-        scores,
-        total: PRIORITIES.reduce((sum, p) => sum + scores[p.key], 0),
-        source: scores.source,
+        params,
+        score: c.score,
+        note: params.note,
+        source: params.source,
       };
-      renderBadges(scores);
-      $("#rating-note").textContent = scores.note;
+      renderBadges(c);
+      $("#rating-note").textContent = params.note;
       $("#rate-status").textContent = "";
       $("#rating-result").classList.remove("hidden");
     } catch (err) {
-      $("#rate-status").textContent = "Fehler: " + err.message + " — prüfe den API-Schlüssel.";
+      $("#rate-status").textContent = "Fehler: " + err.message;
     } finally {
       btn.disabled = false;
     }
